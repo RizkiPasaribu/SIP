@@ -1,0 +1,9 @@
+services:
+  asterisk:
+    build: .
+    container_name: sip-softphone-pbx
+    # Host networking menghindari masalah NAT pada RTP/ICE (WebRTC audio).
+    network_mode: host
+    environment:
+      SYSLOG_LEVEL: "4"
+    restart: unless-stopped

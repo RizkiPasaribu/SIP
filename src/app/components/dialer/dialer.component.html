@@ -1,0 +1,313 @@
+@if (vm$ | async; as vm) {
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6.6 10.8a15.6 15.6 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24c1.12.37 2.32.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.4a1 1 0 0 1 1 1c0 1.28.2 2.48.57 3.6a1 1 0 0 1-.24 1L6.6 10.8Z" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>SIP Softphone</h1>
+          <p>Panggilan VoIP langsung dari browser</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="status" [ngClass]="'status--' + vm.connection">
+          <span class="status-dot"></span>
+          {{ connectionLabels[vm.connection] }}
+        </span>
+        @if (vm.connection !== 'disconnected') {
+          <button class="btn btn--ghost btn--small" type="button" (click)="disconnect()">
+            Putuskan
+          </button>
+        }
+      </div>
+    </header>
+
+    @if (toast) {
+      <div class="toast" role="alert">
+        <span class="toast-icon">!</span>
+        <span>{{ toast }}</span>
+      </div>
+    }
+
+    <main class="main">
+      <section class="card dialer-card">
+        @if (vm.connection !== 'registered') {
+          <form class="login" (ngSubmit)="connect()">
+            <div class="card-heading">
+              <span class="eyebrow">Langkah 1</span>
+              <h2>Hubungkan akun SIP</h2>
+              <p>Masukkan kredensial PBX untuk mulai melakukan dan menerima panggilan.</p>
+            </div>
+
+            <label class="field">
+              <span>WebSocket URL</span>
+              <input
+                type="text"
+                name="websocketUrl"
+                [(ngModel)]="websocketUrl"
+                placeholder="wss://pbx.domain.com:8089/ws"
+                autocomplete="off"
+              />
+            </label>
+
+            <label class="field">
+              <span>SIP URI</span>
+              <input
+                type="text"
+                name="sipUri"
+                [(ngModel)]="sipUri"
+                placeholder="sip:1001@pbx.domain.com"
+                autocomplete="off"
+              />
+            </label>
+
+            <div class="field-row">
+              <label class="field">
+                <span>Password</span>
+                <input
+                  type="password"
+                  name="password"
+                  [(ngModel)]="password"
+                  placeholder="••••••••"
+                  autocomplete="current-password"
+                />
+              </label>
+              <label class="field field--narrow">
+                <span>Nama tampilan</span>
+                <input
+                  type="text"
+                  name="displayName"
+                  [(ngModel)]="displayName"
+                  placeholder="Opsional"
+                  autocomplete="off"
+                />
+              </label>
+            </div>
+
+            <button
+              class="btn btn--primary btn--block"
+              type="submit"
+              [disabled]="vm.connection === 'connecting'"
+            >
+              @if (vm.connection === 'connecting') {
+                <span class="spinner"></span> Menghubungkan...
+              } @else {
+                Hubungkan &amp; Daftar
+              }
+            </button>
+
+            <p class="secure-note">
+              <span aria-hidden="true">🔒</span>
+              Gunakan <strong>HTTPS</strong> dan <strong>wss://</strong> saat di-deploy. Akses mikrofon
+              hanya tersedia pada origin yang aman (localhost dikecualikan).
+            </p>
+
+            <button
+              class="advanced-toggle"
+              type="button"
+              (click)="showAdvanced = !showAdvanced"
+            >
+              {{ showAdvanced ? 'Sembunyikan' : 'Tampilkan' }} pengaturan STUN/TURN
+              <span class="chevron" [class.chevron--open]="showAdvanced">▾</span>
+            </button>
+
+            @if (showAdvanced) {
+              <div class="advanced">
+                <label class="field">
+                  <span>Server STUN</span>
+                  <input type="text" name="stunServer" [(ngModel)]="stunServer" placeholder="stun:stun.l.google.com:19302" />
+                </label>
+                <label class="field">
+                  <span>Server TURN (opsional)</span>
+                  <input type="text" name="turnServer" [(ngModel)]="turnServer" placeholder="turn:turn.domain.com:3478" />
+                </label>
+                <div class="field-row">
+                  <label class="field">
+                    <span>Username TURN</span>
+                    <input type="text" name="turnUsername" [(ngModel)]="turnUsername" placeholder="Opsional" />
+                  </label>
+                  <label class="field">
+                    <span>Password TURN</span>
+                    <input type="password" name="turnPassword" [(ngModel)]="turnPassword" placeholder="Opsional" />
+                  </label>
+                </div>
+                <label class="field field--narrow">
+                  <span>Masa registrasi (detik)</span>
+                  <input type="number" name="registerExpires" [(ngModel)]="registerExpires" min="60" />
+                </label>
+              </div>
+            }
+          </form>
+        } @else {
+          @if (vm.callState === 'idle') {
+            <div class="dialer">
+              <div class="card-heading card-heading--compact">
+                <span class="eyebrow">Siap digunakan</span>
+                <h2>Masukkan nomor tujuan</h2>
+                <p>Gunakan dialpad atau ketik ekstensi langsung.</p>
+              </div>
+
+              <div class="display">
+                <input
+                  class="display-input"
+                  type="text"
+                  name="dialNumber"
+                  [(ngModel)]="dialNumber"
+                  placeholder="0xx / ekstensi"
+                  inputmode="tel"
+                  autocomplete="off"
+                />
+                <button
+                  class="icon-btn"
+                  type="button"
+                  (click)="backspace()"
+                  aria-label="Hapus digit terakhir"
+                  title="Hapus digit terakhir"
+                >
+                  ⌫
+                </button>
+              </div>
+
+              <div class="keypad">
+                @for (key of keypad; track key.key) {
+                  <button class="key" type="button" (click)="pressKey(key.key)">
+                    <span class="key-number">{{ key.key }}</span>
+                    @if (key.sub) {
+                      <span class="key-sub">{{ key.sub }}</span>
+                    }
+                  </button>
+                }
+              </div>
+
+              <button
+                class="btn btn--call btn--block"
+                type="button"
+                (click)="makeCall()"
+                [disabled]="!dialNumber.trim()"
+              >
+                <span class="btn-icon" aria-hidden="true">📞</span> Panggil
+              </button>
+            </div>
+          } @else if (vm.callState === 'ringing-out' || vm.callState === 'connecting') {
+            <div class="call-view">
+              <div class="call-avatar call-avatar--ringing">
+                <span aria-hidden="true">📞</span>
+              </div>
+              <span class="eyebrow">{{ callStateLabels[vm.callState] }}</span>
+              <h2 class="call-number">{{ vm.call?.number }}</h2>
+              <p class="call-hint">Menunggu lawan bicara mengangkat...</p>
+              <button class="btn btn--danger btn--round" type="button" (click)="hangUp()" aria-label="Batalkan panggilan">
+                <span aria-hidden="true">✕</span>
+              </button>
+              <span class="action-label">Batalkan</span>
+            </div>
+          } @else {
+            <div class="call-view">
+              <div class="call-avatar" [class.call-avatar--hold]="vm.held">
+                <span aria-hidden="true">{{ vm.call?.direction === 'incoming' ? '↙' : '↗' }}</span>
+              </div>
+              <span class="eyebrow">{{ callStateLabels[vm.callState] }}</span>
+              <h2 class="call-number">{{ vm.call?.displayName }}</h2>
+              @if (vm.held) {
+                <span class="badge badge--hold">Audio ditahan</span>
+              }
+              <p class="timer">{{ formatDuration(vm.duration) }}</p>
+
+              <div class="controls">
+                <button
+                  class="control"
+                  type="button"
+                  (click)="toggleMute()"
+                  [class.control--active]="vm.muted"
+                  [attr.aria-pressed]="vm.muted"
+                >
+                  <span class="control-icon" aria-hidden="true">{{ vm.muted ? '🔇' : '🎙️' }}</span>
+                  <span>{{ vm.muted ? 'Unmute' : 'Mute' }}</span>
+                </button>
+                <button
+                  class="control"
+                  type="button"
+                  (click)="toggleHold()"
+                  [class.control--active]="vm.held"
+                  [attr.aria-pressed]="vm.held"
+                >
+                  <span class="control-icon" aria-hidden="true">⏸️</span>
+                  <span>{{ vm.held ? 'Unhold' : 'Hold' }}</span>
+                </button>
+                <button class="control control--danger" type="button" (click)="hangUp()">
+                  <span class="control-icon" aria-hidden="true">📴</span>
+                  <span>Hang Up</span>
+                </button>
+              </div>
+
+              <details class="dtmf">
+                <summary>Pad DTMF (IVR)</summary>
+                <div class="dtmf-keys">
+                  @for (key of keypad; track key.key) {
+                    <button type="button" (click)="pressKey(key.key)">{{ key.key }}</button>
+                  }
+                </div>
+              </details>
+            </div>
+          }
+        }
+      </section>
+
+      <aside class="card history-card">
+        <div class="history-head">
+          <div>
+            <span class="eyebrow">Sesi ini</span>
+            <h2>Riwayat Panggilan</h2>
+          </div>
+          @if (vm.history.length) {
+            <button class="text-btn" type="button" (click)="clearHistory()">Hapus</button>
+          }
+        </div>
+
+        @if (vm.history.length) {
+          <ul class="history-list">
+            @for (entry of vm.history; track entry.id) {
+              <li class="history-item">
+                <span class="history-icon" [ngClass]="'history-icon--' + entry.outcome">
+                  {{ entry.direction === 'incoming' ? '↙' : '↗' }}
+                </span>
+                <div class="history-info">
+                  <strong>{{ entry.displayName }}</strong>
+                  <small>{{ historyLabels[entry.outcome] }} · {{ formatClock(entry.timestamp) }}</small>
+                </div>
+                <span class="history-duration">{{ formatDuration(entry.duration) }}</span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="history-empty">
+            <span aria-hidden="true">🕘</span>
+            <p>Belum ada panggilan.</p>
+            <small>Riwayat akan muncul di sini.</small>
+          </div>
+        }
+      </aside>
+    </main>
+
+    @if (vm.callState === 'ringing-in') {
+      <div class="overlay">
+        <div class="incoming-modal" role="dialog" aria-modal="true" aria-label="Panggilan masuk">
+          <div class="ring-avatar">
+            <span aria-hidden="true">📞</span>
+          </div>
+          <span class="eyebrow">Panggilan masuk</span>
+          <h2>{{ vm.call?.displayName }}</h2>
+          <p class="incoming-number">{{ vm.call?.number }}</p>
+          <div class="incoming-actions">
+            <button class="btn btn--danger" type="button" (click)="reject()">Tolak</button>
+            <button class="btn btn--success" type="button" (click)="answer()">Jawab</button>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+}
